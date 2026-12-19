@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>FreeBeats Curated</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0d0d0d;color:#fff;font-family:Arial,Helvetica,sans-serif}
+#app{max-width:760px;margin:0 auto;min-height:100%;padding:14px 14px 160px}
+h1{font-size:24px;margin:6px 0 10px}
+h2{font-size:18px;margin:18px 0 8px}
+#search{width:100%;padding:13px 16px;border-radius:24px;border:0;background:#2a2a2a;color:#fff;font-size:16px;outline:none}
+.action-bar{display:flex;align-items:center;gap:10px;margin:14px 0}
+.custom-file-upload{display:inline-block;padding:10px 18px;background:#1db954;color:#000;font-weight:bold;font-size:14px;border-radius:20px;cursor:pointer}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:12px 0;scrollbar-width:none}
+.chip{flex:0 0 auto;padding:9px 16px;border-radius:20px;background:#2a2a2a;color:#fff;border:0;font-size:14px;cursor:pointer}
+.chip.on{background:#1db954;color:#000;font-weight:bold}
+.tabs{display:flex;gap:6px;margin:6px 0}
+.tab{flex:1;padding:10px;background:#181818;border:0;color:#aaa;border-radius:8px;font-size:14px;cursor:pointer}
+.tab.on{background:#2a2a2a;color:#fff}
+.row{display:flex;align-items:center;gap:12px;padding:10px;border-radius:8px;cursor:pointer}
+.row:hover,.row.cur{background:#222}
+.row.cur .t{color:#1db954}
+.art{width:46px;height:46px;border-radius:6px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;font-size:20px}
+.meta{flex:1;min-width:0}
+.t{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.a{font-size:12px;color:#aaa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lic{font-size:11px;color:#777}
+.btn{background:none;border:0;color:#fff;font-size:20px;cursor:pointer;padding:6px 10px}
+.btn.liked{color:#1db954}
+#bar{position:fixed;left:0;right:0;bottom:0;background:#181818;border-top:1px solid #2a2a2a;padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
+#barin{max-width:760px;margin:0 auto}
+#now{display:flex;align-items:center;gap:12px}
+#ctrl{display:flex;justify-content:center;align-items:center;gap:10px;margin-top:4px}
+#play{background:#fff;color:#000;border-radius:50%;width:46px;height:46px;font-size:20px;border:0;cursor:pointer}
+#seek{width:100%;margin-top:6px}
+.time{font-size:11px;color:#aaa;display:flex;justify-content:space-between}
+.empty{color:#888;padding:20px;text-align:center}
+#newpl{display:flex;gap:8px;margin:8px 0}
+#newpl input{flex:1;padding:10px 14px;border-radius:20px;border:0;background:#2a2a2a;color:#fff;font-size:14px}
+.pill{background:#1db954;color:#000;border:0;border-radius:20px;padding:10px 16px;font-weight:bold;cursor:pointer}
+.small{font-size:12px;color:#888;margin-top:20px;line-height:1.5}
+#credits{font-size:12px;color:#999;margin-top:14px;line-height:1.6;word-break:break-word}
+</style></head><body>
+<div id="app">
+ <h1>FreeBeats</h1>
+ <input id="search" placeholder="Search songs, artists, categories..." autocomplete="off">
+ 
+ <div class="action-bar">
+   <label for="file-input" class="custom-file-upload">＋ Upload MP3 Songs</label>
+   <input id="file-input" type="file" accept="audio/*" multiple style="display:none">
+ </div>
+
+ <div class="tabs">
+  <button class="tab on" data-t="browse">Browse</button>
+  <button class="tab" data-t="liked">Liked</button>
+  <button class="tab" data-t="lists">Playlists</button>
+  <button class="tab" data-t="credits">Credits</button>
+ </div>
+ <div id="chips" class="chips"></div>
+ <div id="view"></div>
+</div>
+
+<div id="bar"><div id="barin">
+ <div id="now"><div class="art" id="nart" style="background:#333">♪</div>
+  <div class="meta"><div class="t" id="nt">Nothing playing</div><div class="a" id="na"></div></div>
+  <button class="btn" id="nlike">♡</button></div>
+ <input type="range" id="seek" min="0" max="1000" value="0">
+ <div class="time"><span id="cur">0:00</span><span id="dur">0:00</span></div>
+ <div id="ctrl">
+  <button class="btn" id="shuf">⇄</button>
+  <button class="btn" id="prev">⏮</button>
+  <button id="play">▶</button>
+  <button class="btn" id="next">⏭</button>
+  <button class="btn" id="rep">⟲</button>
+ </div>
+</div></div>
+<audio id="au" preload="none"></audio>
+
+<script>
+const LICENSES={
+ 'CC-BY-4.0':{name:'CC BY 4.0',link:'https://creativecommons.org/licenses/by/4.0/',credit:true,commercial:true},
+ 'CC0':{name:'CC0 (public domain)',link:'https://creativecommons.org/publicdomain/zero/1.0/',credit:false,commercial:true}
+};
+
+const SONGS=[
+ {title:'Hall of the Mountain King',artist:'Kevin MacLeod',cat:'Classical',lic:'CC-BY-4.0',source:'https://incompetech.com/music/royalty-free/music.html',url:''},
+ {title:'Dance Of The Sugar Plum Fairy',artist:'Kevin MacLeod',cat:'Classical',lic:'CC-BY-4.0',source:'https://incompetech.com/music/royalty-free/music.html',url:''},
+ {title:'Danse Macabre',artist:'Kevin MacLeod',cat:'Classical',lic:'CC-BY-4.0',source:'https://incompetech.com/music/royalty-free/music.html',url:''},
+ {title:'Canon in D for Two Renaissance Harps',artist:'Kevin MacLeod',cat:'Classical',lic:'CC-BY-4.0',source:'https://incompetech.com/music/royalty-free/music.html',url:''},
+ {title:'Valse Gymnopedie',artist:'Kevin MacLeod',cat:'Chill',lic:'CC-BY-4.0',source:'https://incompetech.com/music/royalty-free/music.html',url:''},
+ {title:'Carefree',artist:'Kevin MacLeod',cat:'Chill',lic:'CC-BY-4.0',source:'https://incompetech.com/music/royalty-free/music.html',url:''},
+ {title:'Airport Lounge',artist:'Kevin MacLeod',cat:'Chill',lic:'CC-BY-4.0',source:'https://incompetech.com/music/royalty-free/music.html',url:''},
+ {title:'Mechanolith',artist:'Kevin MacLeod',cat:'Cinematic',lic:'CC-BY-4.0',source:'https://incompetech.com/music/royalty-free/music.html',url:''},
+ {title:'B-Roll - Islandesque',artist:'Kevin MacLeod',cat:'Cinematic',lic:'CC-BY-4.0',source:'https://incompetech.com/music/royalty-free/music.html',url:''},
+ {title:'Divertissement - Pizzicato',artist:'Kevin MacLeod',cat:'Classical',lic:'CC-BY-4.0',source:'https://incompetech.com/music/royalty-free/music.html',url:''}
+];
+
+const $=id=>document.getElementById(id);
+const au=$('au');
+const store={get(k,d){try{return JSON.parse(localStorage.getItem('fbc_'+k))??d}catch(e){return d}},set(k,v){localStorage.setItem('fbc_'+k,JSON.stringify(v))}};
+SONGS.forEach((s,i)=>s.id='s'+i);
+let likedIds=store.get('liked',[]),lists=store.get('lists',{}),tab='browse',cat='All',term='',queue=[],qi=-1,shuffle=false,repeat=false;
+
+// Handle local file uploads without needing external URLs
+$('file-input').addEventListener('change', (e) => {
+  const files = e.target.files;
+  if (!files || !files.length) return;
+  Array.from(files).forEach((file, index) => {
+    const objUrl = URL.createObjectURL(file);
+    const id = 'local_' + Date.now() + '_' + index;
+    // Clean file extension for display title
+    const cleanTitle = file.name.replace(/\.[^/.]+$/, "");
+    SONGS.push({
+      id: id,
+      title: cleanTitle,
+      artist: 'Local Library',
+      cat: 'My Uploads',
+      lic: 'CC0',
+      source: '',
+      url: objUrl
+    });
+  });
+  // Reset input and re-render the browse list
+  e.target.value = '';
+  tab = 'browse';
+  render();
+});
+
+function hue(s){let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))%360;return h}
+function fmt(s){if(!isFinite(s))return'0:00';s=Math.floor(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&','<':'&lt;','>':'&gt;','"':'"'}[c]))}
+function byId(id){return SONGS.find(s=>s.id===id)}
+function playable(s){return typeof s.url==='string'&&s.url.trim().length>0}
+function creditLine(s){const L=LICENSES[s.lic];return '"'+s.title+'" by '+s.artist+' ('+(s.source?s.source.replace(/^https?:\/\//,'').split('/')[0]:'')+') is licensed under '+(L?L.name:s.lic)+(L?' '+L.link:'')}
+function cats(){return['All'].concat([...new Set(SONGS.map(s=>s.cat))])}
+function filtered(){
+ const t=term.toLowerCase();
+ return SONGS.filter(s=>(cat==='All'||s.cat===cat)&&(!t||(s.title+' '+s.artist+' '+s.cat).toLowerCase().includes(t)));
+}
+function listFor(src){
+ if(src==='browse')return filtered();
+ if(src==='liked')return likedIds.map(byId).filter(Boolean);
+ if(src.startsWith('pl:'))return (lists[src.slice(3)]||[]).map(byId).filter(Boolean);
+ return[];
+}
+function rowHTML(s,src,i,extra){
+ const cur=queue[qi]&&queue[qi].id===s.id,isL=likedIds.includes(s.id),L=LICENSES[s.lic];
+ return '<div class="row'+(cur?' cur':'')+'" data-src="'+src+'" data-i="'+i+'">'+
+ '<div class="art" style="background:hsl('+hue(s.id)+',45%,35%)">♪</div>'+
+ '<div class="meta"><div class="t">'+esc(s.title)+'</div><div class="a">'+esc(s.artist)+' · '+esc(s.cat)+'</div>'+
+ '<div class="lic">'+esc(L?L.name:s.lic)+(playable(s)?'':' · link missing')+'</div></div>'+
+ '<button class="btn'+(isL?' liked':'')+'" data-act="like" data-id="'+s.id+'">'+(isL?'♥':'♡')+'</button>'+
+ '<button class="btn" data-act="add" data-id="'+s.id+'">＋</button>'+(extra||'')+'</div>';
+}
+function render(){
+ $('chips').style.display=tab==='browse'?'flex':'none';
+ $('chips').innerHTML=cats().map(c=>'<button class="chip'+(c===cat?' on':'')+'" data-c="'+esc(c)+'">'+esc(c)+'</button>').join('');
+ document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
+ const v=$('view');
+ if(tab==='browse'){
+  const L=filtered();
+  v.innerHTML='<h2>'+(term?'Results for "'+esc(term)+'"':esc(cat))+'</h2>'+(L.length?L.map((s,i)=>rowHTML(s,'browse',i)).join(''):'<div class="empty">No songs match.</div>');
+ }else if(tab==='liked'){
+  const L=listFor('liked');
+  v.innerHTML='<h2>Liked songs</h2>'+(L.length?'<button class="pill" data-act="playall">Play all</button>'+L.map((s,i)=>rowHTML(s,'liked',i)).join(''):'<div class="empty">Tap the heart on a song to save it.</div>');
+ }else if(tab==='credits'){
+  const used=SONGS.filter(s=>LICENSES[s.lic]&&LICENSES[s.lic].credit);
+  v.innerHTML='<h2>Music credits</h2><div id="credits">'+(used.length?used.map(s=>esc(creditLine(s))).join('<br><br>'):'No credits needed.')+'</div>';
+ }else{
+  let h='<h2>Your playlists</h2><div id="newpl"><input id="plname" placeholder="New playlist name"><button class="pill" id="mk">Create</button></div>';
+  const names=Object.keys(lists);
+  if(!names.length)h+='<div class="empty">No playlists yet.</div>';
+  names.forEach(n=>{
+   const L=listFor('pl:'+n);
+   h+='<h2>'+esc(n)+' ('+L.length+') <button class="btn" data-act="playpl" data-n="'+esc(n)+'">▶</button><button class="btn" data-act="delpl" data-n="'+esc(n)+'">🗑</button></h2>';
+   h+=L.map((s,i)=>rowHTML(s,'pl:'+n,i,'<button class="btn" data-act="rm" data-n="'+esc(n)+'" data-id="'+s.id+'">✕</button>')).join('');
+  });
+  v.innerHTML=h;
+ }
+}
+
+function playList(list,i){
+ queue=list.filter(playable);
+ if(!queue.length){$('na').textContent='No playable links yet. Add files via "Upload MP3 Songs" button.';return}
+ const target=list[i];
+ const found=target?queue.findIndex(x=>x.id===target.id):-1;
+ playIndex(found>=0?found:0);
+}
+async function playIndex(i){
+ if(i<0||i>=queue.length)return;
+ qi=i;const s=queue[qi];
+ $('nt').textContent=s.title;$('na').textContent=s.artist+' · '+(LICENSES[s.lic]?LICENSES[s.lic].name:s.lic);
+ $('nart').style.background='hsl('+hue(s.id)+',45%,35%)';
+ $('nlike').textContent=likedIds.includes(s.id)?'♥':'♡';
+ try{au.src=s.url;await au.play()}catch(e){$('na').textContent='Could not play, skipping...';setTimeout(()=>next(true),900)}
+ render();
+ if('mediaSession' in navigator){
+  navigator.mediaSession.metadata=new MediaMetadata({title:s.title,artist:s.artist});
+  navigator.mediaSession.setActionHandler('nexttrack',()=>next());
+  navigator.mediaSession.setActionHandler('previoustrack',()=>prev());
+ }
+}
+function next(auto){
+ if(!queue.length)return;
+ if(repeat&&auto===true){au.currentTime=0;au.play();return}
+ let n=shuffle?Math.floor(Math.random()*queue.length):qi+1;
+ if(n>=queue.length)n=0;playIndex(n);
+}
+function prev(){if(au.currentTime>3){au.currentTime=0;return}playIndex(qi>0?qi-1:queue.length-1)}
+au.addEventListener('play',()=>$('play').textContent='❚❚');
+au.addEventListener('pause',()=>$('play').textContent='▶');
+au.addEventListener('ended',()=>next(true));
+au.addEventListener('timeupdate',()=>{if(au.duration){$('seek').value=au.currentTime/au.duration*1000;$('cur').textContent=fmt(au.currentTime);$('dur').textContent=fmt(au.duration)}});
+$('seek').addEventListener('input',e=>{if(au.duration)au.currentTime=e.target.value/1000*au.duration});
+$('play').onclick=()=>{if(!au.src){const L=filtered();if(L.length)playList(L,0);return}au.paused?au.play():au.pause()};
+$('next').onclick=()=>next();$('prev').onclick=prev;
+$('shuf').onclick=e=>{shuffle=!shuffle;e.target.style.color=shuffle?'#1db954':'#fff'};
+$('rep').onclick=e=>{repeat=!repeat;e.target.style.color=repeat?'#1db954':'#fff'};
+$('nlike').onclick=()=>{if(queue[qi])toggleLike(queue[qi].id)};
+
+function toggleLike(id){
+ const i=likedIds.indexOf(id);if(i>=0)likedIds.splice(i,1);else likedIds.push(id);
+ store.set('liked',likedIds);
+ if(queue[qi])$('nlike').textContent=likedIds.includes(queue[qi].id)?'♥':'♡';
+ render();
+}
+function addToList(id){
+ const names=Object.keys(lists);
+ if(!names.length){alert('Create a playlist first in the Playlists tab.');return}
+ const n=prompt('Add to which playlist?\n'+names.join('\n'),names[0]);
+ if(n&&lists[n]){if(!lists[n].includes(id))lists[n].push(id);store.set('lists',lists);render()}
+}
+document.addEventListener('click',e=>{
+ const t=e.target;
+ if(t.classList.contains('tab')){tab=t.dataset.t;render();return}
+ if(t.classList.contains('chip')){cat=t.dataset.c;term='';$('search').value='';render();return}
+ if(t.id==='mk'){const n=$('plname').value.trim();if(n&&!lists[n]){lists[n]=[];store.set('lists',lists);render()}return}
+ const act=t.dataset.act;
+ if(act){
+  e.stopPropagation();
+  if(act==='like')toggleLike(t.dataset.id);
+  else if(act==='add')addToList(t.dataset.id);
+  else if(act==='playall')playList(listFor('liked'),0);
+  else if(act==='playpl'){const L=listFor('pl:'+t.dataset.n);if(L.length)playList(L,0)}
+  else if(act==='delpl'){if(confirm('Delete this playlist?')){delete lists[t.dataset.n];store.set('lists',lists);render()}}
+  else if(act==='rm'){lists[t.dataset.n]=lists[t.dataset.n].filter(x=>x!==t.dataset.id);store.set('lists',lists);render()}
+  return;
+ }
+ const row=t.closest('.row');
+ if(row){const L=listFor(row.dataset.src);playList(L,+row.dataset.i)}
+});
+$('search').addEventListener('input',e=>{term=e.target.value.trim();tab='browse';render()});
+render();
+</script></body></html>
+```[span_0](end_span)
